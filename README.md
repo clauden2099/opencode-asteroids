@@ -4,7 +4,7 @@ Clon del clásico arcade **Asteroids** implementado en canvas HTML5 puro, sin de
 
 ## Descripción
 
-Nave espacial en un campo de asteroides con envolvimiento de bordes (el espacio es toroidal). Destruye asteroides para sumar puntos: los grandes se parten en medianos, los medianos en pequeños. Incluye power-ups especiales y tipos de asteroides únicos como la estrella fugaz.
+Nave espacial en un campo de asteroides con envolvimiento de bordes (el espacio es toroidal). Destruye asteroides para sumar puntos: los grandes se parten en medianos, los medianos en pequeños. Incluye power-ups y una estrella fugaz ocasional.
 
 ## Tecnologías
 
@@ -24,22 +24,27 @@ Luego visita `http://localhost:3000`.
 
 ## Controles
 
-| Tecla     | Acción     |
-| --------- | ---------- |
-| `←` `→`   | Rotar nave |
-| `↑`       | Propulsar  |
-| `Espacio` | Disparar   |
+| Tecla | Acción |
+| ----- | ------ |
+| `←` `→` o `A` `D` | Rotar nave |
+| `↑` o `W` | Propulsar |
+| `S` | Frenar |
+| `Espacio` | Disparar / reiniciar |
 
 ## Puntuación
 
-| Asteroide | Puntos |
-| --------- | ------ |
-| Grande    | 20     |
-| Mediano   | 50     |
-| Pequeño   | 100    |
+| Objeto | Puntos |
+| ------ | ------ |
+| Asteroide grande | 20 |
+| Asteroide mediano | 50 |
+| Asteroide pequeño | 100 |
+| Estrella fugaz | 150 |
 
 ## Características
 
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- Power-up **VEL** (azul): duplica el empuje por 5 segundos
+- Power-up **ESC** (verde): activa un escudo que absorbe 1 impacto contra un asteroide o estrella fugaz (destruye la amenaza)
+- Estrella fugaz ocasional: cruza la pantalla rápido, otorga puntos y daña la nave al contacto
