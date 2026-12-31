@@ -12,7 +12,7 @@ const justPressed = {};
 window.addEventListener('keydown', e => {
   justPressed[e.code] = !keys[e.code];
   keys[e.code] = true;
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code))
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code))
     e.preventDefault();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -147,13 +147,19 @@ class Ship {
     const DRAG   = 0.987;
     const thrust = THRUST * (this.speedBoost > 0 ? 2 : 1);
 
-    if (keys['ArrowLeft'])  this.angle -= ROT * dt;
-    if (keys['ArrowRight']) this.angle += ROT * dt;
+    if (keys['ArrowLeft']  || keys['KeyA']) this.angle -= ROT * dt;
+    if (keys['ArrowRight'] || keys['KeyD']) this.angle += ROT * dt;
 
-    this.thrusting = !!keys['ArrowUp'];
+    this.thrusting = !!(keys['ArrowUp'] || keys['KeyW']);
     if (this.thrusting) {
       this.vx += Math.cos(this.angle) * thrust * dt;
       this.vy += Math.sin(this.angle) * thrust * dt;
+    }
+
+    if (keys['KeyS']) {
+      const brake = Math.exp(-4 * dt);
+      this.vx *= brake;
+      this.vy *= brake;
     }
 
     this.vx *= DRAG;
@@ -274,11 +280,81 @@ class PowerUp {
   }
 }
 
+// -- ShootingStar ------------------------------------------------------------
+class ShootingStar {
+  constructor() {
+    const side = randInt(0, 3);
+    const margin = 30;
+    if (side === 0) {
+      this.x = -margin; this.y = rand(0, H);
+      this.vx = rand(260, 360); this.vy = rand(-120, 120);
+    } else if (side === 1) {
+      this.x = W + margin; this.y = rand(0, H);
+      this.vx = -rand(260, 360); this.vy = rand(-120, 120);
+    } else if (side === 2) {
+      this.x = rand(0, W); this.y = -margin;
+      this.vx = rand(-120, 120); this.vy = rand(260, 360);
+    } else {
+      this.x = rand(0, W); this.y = H + margin;
+      this.vx = rand(-120, 120); this.vy = -rand(260, 360);
+    }
+    this.radius = 14;
+    this.ttl = rand(3.5, 5.5);
+    this.dead = false;
+    this.rot = rand(0, Math.PI * 2);
+    this.rotSpeed = rand(-4, 4);
+  }
+
+  update(dt) {
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.rot += this.rotSpeed * dt;
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    const mag = Math.hypot(this.vx, this.vy) || 1;
+    const tx = -this.vx / mag * 28;
+    const ty = -this.vy / mag * 28;
+    ctx.strokeStyle = 'rgba(255, 220, 120, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+
+    ctx.rotate(this.rot);
+    ctx.strokeStyle = '#ffd76a';
+    ctx.fillStyle = 'rgba(255, 215, 100, 0.2)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const spikes = 5;
+    const outer = this.radius;
+    const inner = this.radius * 0.45;
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? outer : inner;
+      const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 // ── Estado del juego ──────────────────────────────────────────────────────────
-let ship, bullets, asteroids, particles, powerUps;
+let ship, bullets, asteroids, particles, powerUps, shootingStars;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
+let shootingStarTimer;
 
 function spawnAsteroids(count) {
   const SAFE_DIST = 130;
@@ -298,6 +374,8 @@ function initGame() {
   asteroids = [];
   particles = [];
   powerUps  = [];
+  shootingStars = [];
+  shootingStarTimer = rand(6, 10);
   score  = 0;
   lives  = 3;
   level  = 1;
@@ -310,6 +388,8 @@ function nextLevel() {
   bullets   = [];
   particles = [];
   powerUps  = [];
+  shootingStars = [];
+  shootingStarTimer = rand(5, 9);
   ship.reset();
   spawnAsteroids(3 + level);
 }
@@ -322,6 +402,7 @@ function killShip() {
   explode(ship.x, ship.y, 14);
   ship.dead = true;
   powerUps = [];
+  shootingStars = [];
   lives--;
   if (lives <= 0) {
     state = 'gameover';
@@ -359,6 +440,14 @@ function update(dt) {
   asteroids.forEach(a => a.update(dt));
   particles.forEach(p => p.update(dt));
 
+  // Estrella fugaz: aparici?n ocasional
+  shootingStarTimer -= dt;
+  if (shootingStarTimer <= 0) {
+    shootingStars.push(new ShootingStar());
+    shootingStarTimer = rand(8, 14);
+  }
+  shootingStars.forEach(s => s.update(dt));
+
   bullets   = bullets.filter(b => !b.dead);
   particles = particles.filter(p => !p.dead);
 
@@ -391,12 +480,34 @@ function update(dt) {
   }
   powerUps = powerUps.filter(p => !p.dead);
 
-  // Nave vs asteroide
+  // Estrella fugaz: colisiones
+  for (const b of bullets) {
+    for (const s of shootingStars) {
+      if (!b.dead && !s.dead && dist(b, s) < s.radius) {
+        b.dead = true;
+        s.dead = true;
+        score += 150;
+        explode(s.x, s.y, 12);
+      }
+    }
+  }
+  bullets = bullets.filter(b => !b.dead);
+  shootingStars = shootingStars.filter(s => !s.dead);
+
+  // Nave vs asteroide / estrella fugaz
   if (ship.invincible <= 0) {
     for (const a of asteroids) {
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
         killShip();
         break;
+      }
+    }
+    if (state === 'playing') {
+      for (const s of shootingStars) {
+        if (dist(ship, s) < ship.radius + s.radius * 0.85) {
+          killShip();
+          break;
+        }
       }
     }
   }
@@ -460,6 +571,7 @@ function draw() {
 
   particles.forEach(p => p.draw());
   powerUps.forEach(p => p.draw());
+  shootingStars.forEach(s => s.draw());
   asteroids.forEach(a => a.draw());
   bullets.forEach(b => b.draw());
   ship.draw();
