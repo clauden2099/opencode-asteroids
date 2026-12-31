@@ -29,7 +29,25 @@ const dist  = (a, b)   => Math.hypot(a.x - b.x, a.y - b.y);
 const rand  = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
 
-// ── Bullet ────────────────────────────────────────────────────────────────────
+// -- Skins ------------------------------------------------------------------
+const SKINS = [
+  { name: 'Cl�sica', stroke: '#ffffff', flame: 'rgba(255, 130, 0, 0.85)' },
+  { name: 'Ne�n',    stroke: '#00ffff', flame: 'rgba(0, 255, 180, 0.9)' },
+  { name: 'Roja',    stroke: '#ff5a5a', flame: 'rgba(255, 220, 80, 0.9)' },
+  { name: 'Dorada',  stroke: '#ffd76a', flame: 'rgba(255, 120, 0, 0.9)' },
+];
+
+const SKIN_STORAGE_KEY = 'asteroids_skin';
+let skinIndex = 0;
+{
+  const saved = Number(localStorage.getItem(SKIN_STORAGE_KEY));
+  if (Number.isInteger(saved) && saved >= 0 && saved < SKINS.length) skinIndex = saved;
+}
+const currentSkin = () => SKINS[skinIndex];
+function cycleSkin() {
+  skinIndex = (skinIndex + 1) % SKINS.length;
+  try { localStorage.setItem(SKIN_STORAGE_KEY, String(skinIndex)); } catch (_) { /* ignore */ }
+}
 class Bullet {
   constructor(x, y, angle) {
     this.x = x;
@@ -182,10 +200,12 @@ class Ship {
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
+    const skin = currentSkin();
+
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = '#fff';
+    ctx.strokeStyle = skin.stroke;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
@@ -204,7 +224,7 @@ class Ship {
       ctx.moveTo(-8, -4);
       ctx.lineTo(-8 - rand(6, 14), 0);
       ctx.lineTo(-8,  4);
-      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+      ctx.strokeStyle = skin.flame;
       ctx.stroke();
     }
 
@@ -414,6 +434,8 @@ function killShip() {
 
 // ── Update ────────────────────────────────────────────────────────────────────
 function update(dt) {
+  if (pressed('KeyC')) cycleSkin();
+
   if (state === 'gameover') {
     if (pressed('Space')) initGame();
     particles.forEach(p => p.update(dt));
@@ -518,10 +540,11 @@ function update(dt) {
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
 function drawLifeIcon(x, y) {
+  const skin = currentSkin();
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = skin.stroke;
   ctx.lineWidth   = 1.2;
   ctx.lineJoin    = 'round';
   ctx.beginPath();
@@ -553,6 +576,11 @@ function drawHUD() {
     ctx.font = '14px monospace';
     ctx.fillText(`VEL x2  ${ship.speedBoost.toFixed(1)}s`, 14, 48);
   }
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.font = '12px monospace';
+  ctx.fillText(`NAVE: ${currentSkin().name}  (C cambiar)`, 14, H - 12);
 }
 
 function drawOverlay(title, sub) {
@@ -579,7 +607,7 @@ function draw() {
   drawHUD();
 
   if (state === 'gameover')
-    drawOverlay('GAME OVER', `PUNTAJE: ${score}   —   ESPACIO PARA REINICIAR`);
+    drawOverlay('GAME OVER', `PUNTAJE: ${score}   -   ESPACIO PARA REINICIAR   -   C CAMBIAR NAVE`)
 }
 
 // ── Loop principal ────────────────────────────────────────────────────────────
