@@ -24,22 +24,28 @@ Luego visita `http://localhost:3000`.
 
 ## Controles
 
-| Tecla     | Acción     |
-| --------- | ---------- |
-| `←` `→`   | Rotar nave |
-| `↑`       | Propulsar  |
-| `Espacio` | Disparar   |
+| Tecla            | Acción                  |
+| ---------------- | ----------------------- |
+| `←` `→` / `A` `D` | Rotar nave              |
+| `↑` / `W`        | Propulsar               |
+| `S`              | Frenar                  |
+| `Espacio`        | Disparar / reiniciar    |
 
 ## Puntuación
 
-| Asteroide | Puntos |
-| --------- | ------ |
-| Grande    | 20     |
-| Mediano   | 50     |
-| Pequeño   | 100    |
+| Objetivo      | Puntos |
+| ------------- | ------ |
+| Grande        | 20     |
+| Mediano       | 50     |
+| Pequeño       | 100    |
+| Estrella fugaz| 150    |
 
 ## Características
 
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- Estrella fugaz ocasional: cruza la pantalla, otorga puntos y destruye la nave al contacto
+- Power-ups (al destruir asteroides, duración 5 s):
+  - `VEL` (cian): velocidad x2
+  - `3X` (magenta): disparo triple (3 balas alineadas en línea recta por disparo)
