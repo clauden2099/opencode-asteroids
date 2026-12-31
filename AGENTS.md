@@ -17,4 +17,4 @@
 ## Conventions / gotchas
 - Keep changes dependency-free and vanilla (Canvas + browser JS). Match existing style: classes + top-level functions, English identifiers, some Spanish UI/comments.
 - Gameplay constants are hardcoded in `game.js` (`W/H`, speeds, radii, cooldowns, spawn counts); update related draw/collision/input assumptions together.
-- `README.md` mentions power-ups / a "shooting star" asteroid, but `game.js` currently implements only standard asteroids and particle effects; do not document or depend on those features unless implemented.
+- `README.md` mentions power-ups / a "shooting star" asteroid; `game.js` now implements a `speed` power-up (`VEL`, 15% spawn on asteroid destroy, 2x thrust for 5s) but no "shooting star" asteroid type. Keep README/code claims aligned when adding features.
