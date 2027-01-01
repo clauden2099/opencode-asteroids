@@ -42,4 +42,3 @@ jobs:
           commit-message: "feat: cambios generados por OpenCode"
           branch: opencode/issue-${{ github.event.issue.number }}
           title: "OpenCode: ${{ github.event.issue.title }}"
-          body: "Cambios generados automáticamente en respuesta a #${{ github.event.issue.number }}."
