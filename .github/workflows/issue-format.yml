@@ -1,0 +1,157 @@
+name: Format new issues
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  format-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Format issue and apply labels
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            if (!issue) {
+              core.info('No issue payload found; skipping.');
+              return;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const issue_number = issue.number;
+            const originalTitle = issue.title || '';
+            const originalBody = issue.body || '';
+            const author = issue.user?.login ? `@${issue.user.login}` : '(unknown)';
+            const createdAt = issue.created_at || new Date().toISOString();
+            const issueUrl = issue.html_url || '';
+
+            const markerStart = '<!-- ISSUE_FORMATTER_ORIGINAL_START -->';
+            const markerEnd = '<!-- ISSUE_FORMATTER_ORIGINAL_END -->';
+
+            // Avoid reformatting if the formatter already ran (defensive; workflow triggers only on opened).
+            if (originalBody.includes(markerStart) && originalBody.includes(markerEnd)) {
+              core.info('Issue already formatted; skipping body update.');
+            }
+
+            const text = `${originalTitle}\n${originalBody}`.toLowerCase();
+
+            const labelRules = [
+              { label: 'bug', color: 'd73a4a', description: 'Something is not working', keywords: ['bug', 'error', 'falla', 'fallo', 'crash', 'no funciona', 'broken', 'exception', 'stack trace'] },
+              { label: 'enhancement', color: 'a2eeef', description: 'New feature or request', keywords: ['feature', 'mejora', 'agregar', 'añadir', 'anadir', 'sugerencia', 'enhancement', 'proposal'] },
+              { label: 'question', color: 'd876e3', description: 'Further information is requested', keywords: ['duda', 'pregunta', 'question', 'how to', 'como', 'cómo'] },
+              { label: 'documentation', color: '0075ca', description: 'Improvements or additions to documentation', keywords: ['readme', 'docs', 'documentacion', 'documentación', 'documentation'] },
+              { label: 'ui', color: 'fbca04', description: 'UI or visual related', keywords: ['ui', 'canvas', 'visual', 'estilo', 'pantalla', 'layout', 'interfaz'] },
+              { label: 'gameplay', color: '0e8a16', description: 'Gameplay or controls related', keywords: ['jugabilidad', 'gameplay', 'controles', 'control', 'nave', 'ship', 'asteroide', 'asteroid', 'puntuacion', 'puntuación', 'score', 'power-up', 'powerup', 'disparo', 'shoot'] },
+            ];
+
+            const labelsToApply = new Set(['needs-triage']);
+            for (const rule of labelRules) {
+              if (rule.keywords.some(k => text.includes(k))) {
+                labelsToApply.add(rule.label);
+              }
+            }
+
+            // Ensure labels exist (create missing ones) so labeling doesn't fail on new repos.
+            const desiredLabelMeta = new Map([
+              ['needs-triage', { color: 'ededed', description: 'Issue pending triage' }],
+              ...labelRules.map(r => [r.label, { color: r.color, description: r.description }]),
+            ]);
+
+            for (const label of labelsToApply) {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: label });
+              } catch (err) {
+                if (err.status === 404) {
+                  const meta = desiredLabelMeta.get(label) || { color: 'ededed', description: '' };
+                  try {
+                    await github.rest.issues.createLabel({
+                      owner,
+                      repo,
+                      name: label,
+                      color: meta.color,
+                      description: meta.description,
+                    });
+                    core.info(`Created missing label: ${label}`);
+                  } catch (createErr) {
+                    // Ignore race/permission issues creating labels; we'll still try to apply existing ones.
+                    core.warning(`Could not create label "${label}": ${createErr.message}`);
+                  }
+                } else {
+                  core.warning(`Could not check label "${label}": ${err.message}`);
+                }
+              }
+            }
+
+            // Detect a rough area for triage context (heuristic only).
+            const areas = [];
+            if (labelsToApply.has('bug')) areas.push('bug');
+            if (labelsToApply.has('gameplay')) areas.push('gameplay');
+            if (labelsToApply.has('ui')) areas.push('ui');
+            if (labelsToApply.has('documentation')) areas.push('docs');
+            if (labelsToApply.has('question')) areas.push('question');
+            if (labelsToApply.has('enhancement') && !labelsToApply.has('bug')) areas.push('enhancement');
+            const detectedArea = areas.length > 0 ? areas.join(', ') : 'por clasificar';
+
+            const isEmptyBody = originalBody.trim().length === 0;
+
+            const formattedBody = [
+              '## Contexto de revisión (auto)',
+              `- Autor: ${author}`,
+              `- Creado: ${createdAt}`,
+              `- Issue: #${issue_number}`,
+              issueUrl ? `- URL: ${issueUrl}` : null,
+              `- Área detectada: ${detectedArea} (heurística)`,
+              '',
+              '> Nota: El contenido original del autor se conserva intacto en la sección siguiente.',
+              isEmptyBody ? '> El autor no incluyó descripción (el cuerpo original está vacío).' : null,
+              '',
+              '## Descripción original (sin cambios)',
+              markerStart,
+              originalBody,
+              markerEnd,
+              '',
+              '## Checklist para revisión',
+              '- [ ] Reproducido (o entendido el reporte)',
+              '- [ ] Comportamiento esperado definido',
+              '- [ ] Comportamiento actual definido',
+              '- [ ] Pasos para reproducir (si aplica)',
+              '- [ ] Navegador/OS indicado (si aplica)',
+              '- [ ] Captura/video/logs incluidos (si aplica)',
+              '- [ ] Impacto en gameplay/controles/puntuación aclarado (si aplica)',
+              '',
+              '## Notas técnicas (repo)',
+              '- Proyecto: juego estático HTML5 Canvas (`index.html` + `game.js`, sin build/deps).',
+              '- Verificación manual sugerida: abrir `index.html` o servir con `npx serve .`.',
+              '- Si el cambio toca gameplay, validar: movimiento/rotación/disparo, colisiones, vidas/respawn, score, power-ups y estrella fugaz.',
+            ].filter(value => value !== null).join('\n');
+
+
+            // Only update body if not already formatted.
+            const shouldUpdateBody = !(originalBody.includes(markerStart) && originalBody.includes(markerEnd));
+
+            // Apply labels (merge with any existing labels just in case).
+            const existingLabels = (issue.labels || [])
+              .map(l => typeof l === 'string' ? l : l?.name)
+              .filter(Boolean);
+            const finalLabels = Array.from(new Set([...existingLabels, ...labelsToApply]));
+
+            const updatePayload = {
+              owner,
+              repo,
+              issue_number,
+              labels: finalLabels,
+            };
+
+            if (shouldUpdateBody) {
+              updatePayload.body = formattedBody;
+            }
+
+            await github.rest.issues.update(updatePayload);
+
+            core.info(`Issue #${issue_number} formatted. Labels: ${finalLabels.join(', ')}`);
