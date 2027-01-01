@@ -46,6 +46,7 @@ Luego visita `http://localhost:3000`.
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
-- Power-up `VEL` (velocidad x2 por 5s) que aparece ocasionalmente al destruir asteroides
-- Estrella fugaz ocasional: da puntos extra y destruye la nave al contacto
+- Power-up `VEL` (cian): velocidad x2 por 5 segundos
+- Power-up `ESC` (verde): activa un escudo que absorbe 1 impacto contra un asteroide o estrella fugaz (destruye la amenaza)
+- Estrella fugaz ocasional: cruza la pantalla, otorga puntos y destruye la nave al contacto
 - Sistema de skins para cambiar la apariencia de la nave (se recuerda la selección)
