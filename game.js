@@ -152,6 +152,7 @@ class Ship {
     this.shootCooldown = 0;
     this.speedBoost    = 0;
     this.shield        = 0;
+    this.tripleShot    = 0;
     this.dead          = false;
   }
 
@@ -160,6 +161,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+    if (this.tripleShot    > 0) this.tripleShot    -= dt;
 
     const ROT   = 3.5;   // rad/s
     const THRUST = 260;  // px/s^2
@@ -191,9 +193,13 @@ class Ship {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
     const NOSE = 21;
-    const ox = this.x + Math.cos(this.angle) * NOSE;
-    const oy = this.y + Math.sin(this.angle) * NOSE;
-    return [new Bullet(ox, oy, this.angle)];
+    const make = (d) => new Bullet(
+      wrap(this.x + Math.cos(this.angle) * d, W),
+      wrap(this.y + Math.sin(this.angle) * d, H),
+      this.angle
+    );
+    if (this.tripleShot > 0) return [make(NOSE), make(NOSE + 22), make(NOSE + 44)];
+    return [make(NOSE)];
   }
 
   draw() {
@@ -301,8 +307,8 @@ class PowerUp {
 
   draw() {
     if (this.ttl < 2 && Math.floor(this.ttl * 10) % 2 === 0) return;
-    const color = this.type === 'shield' ? '#7f7' : '#4df';
-    const label = this.type === 'shield' ? 'ESC' : 'VEL';
+    const color = this.type === 'shield' ? '#7f7' : this.type === 'triple' ? '#f7f' : '#4df';
+    const label = this.type === 'shield' ? 'ESC' : this.type === 'triple' ? '3X' : 'VEL';
     ctx.save();
     ctx.translate(this.x, this.y + Math.sin(this.bob) * 2);
     ctx.strokeStyle = color;
@@ -451,6 +457,15 @@ function killShip() {
   }
 }
 
+const POWER_UP_TYPES = ['speed', 'shield', 'triple'];
+
+function trySpawnPowerUp(x, y) {
+  const type = POWER_UP_TYPES[randInt(0, POWER_UP_TYPES.length - 1)];
+  if (!powerUps.some(p => p.type === type) && Math.random() < 0.15) {
+    powerUps.push(new PowerUp(x, y, type));
+  }
+}
+
 // ── Update ────────────────────────────────────────────────────────────────────
 function update(dt) {
   if (pressed('KeyC')) cycleSkin();
@@ -502,10 +517,7 @@ function update(dt) {
         score += POINTS[a.size];
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
-        if (powerUps.length === 0 && Math.random() < 0.15) {
-          const type = Math.random() < 0.5 ? 'speed' : 'shield';
-          powerUps.push(new PowerUp(a.x, a.y, type));
-        }
+        trySpawnPowerUp(a.x, a.y);
       }
     }
   }
@@ -518,7 +530,8 @@ function update(dt) {
     if (!p.dead && !ship.dead && dist(ship, p) < ship.radius + p.radius) {
       p.dead = true;
       if (p.type === 'speed') ship.speedBoost = 5;
-      if (p.type === 'shield') ship.shield = 1;
+      else if (p.type === 'shield') ship.shield = 1;
+      else if (p.type === 'triple') ship.tripleShot = 5;
     }
   }
   powerUps = powerUps.filter(p => !p.dead);
@@ -549,10 +562,7 @@ function update(dt) {
           score += POINTS[a.size];
           explode(a.x, a.y, a.size * 5);
           shieldSplits.push(...a.split());
-          if (powerUps.length === 0 && Math.random() < 0.15) {
-            const type = Math.random() < 0.5 ? 'speed' : 'shield';
-            powerUps.push(new PowerUp(a.x, a.y, type));
-          }
+          trySpawnPowerUp(a.x, a.y);
           shieldAbsorbed = true;
           break;
         } else {
@@ -620,19 +630,24 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
-  if (ship && ship.speedBoost > 0 && !ship.dead) {
+  if (ship && !ship.dead) {
+    let hudY = 48;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#4df';
     ctx.font = '14px monospace';
-    ctx.fillText(`VEL x2  ${ship.speedBoost.toFixed(1)}s`, 14, 48);
-  }
-
-  if (ship && ship.shield > 0 && !ship.dead) {
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#7f7';
-    ctx.font = '14px monospace';
-    const y = (ship.speedBoost > 0) ? 68 : 48;
-    ctx.fillText('ESCUDO ACTIVO', 14, y);
+    if (ship.speedBoost > 0) {
+      ctx.fillStyle = '#4df';
+      ctx.fillText(`VEL x2  ${ship.speedBoost.toFixed(1)}s`, 14, hudY);
+      hudY += 18;
+    }
+    if (ship.tripleShot > 0) {
+      ctx.fillStyle = '#f7f';
+      ctx.fillText(`3X  ${ship.tripleShot.toFixed(1)}s`, 14, hudY);
+      hudY += 18;
+    }
+    if (ship.shield > 0) {
+      ctx.fillStyle = '#7f7';
+      ctx.fillText('ESCUDO ACTIVO', 14, hudY);
+    }
   }
 
   ctx.textAlign = 'left';
@@ -665,7 +680,7 @@ function draw() {
   drawHUD();
 
   if (state === 'gameover')
-    drawOverlay('GAME OVER', `PUNTAJE: ${score}   -   ESPACIO PARA REINICIAR   -   C CAMBIAR NAVE`)
+    drawOverlay('GAME OVER', `PUNTAJE: ${score}   -   ESPACIO PARA REINICIAR   -   C CAMBIAR NAVE`);
 }
 
 // ── Loop principal ────────────────────────────────────────────────────────────
