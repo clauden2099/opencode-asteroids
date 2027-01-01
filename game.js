@@ -31,10 +31,11 @@ const randInt = (min, max) => Math.floor(rand(min, max + 1));
 
 // -- Skins ------------------------------------------------------------------
 const SKINS = [
-  { name: 'Clásica', stroke: '#ffffff', flame: 'rgba(255, 130, 0, 0.85)' },
-  { name: 'Neón',    stroke: '#00ffff', flame: 'rgba(0, 255, 180, 0.9)' },
-  { name: 'Roja',    stroke: '#ff5a5a', flame: 'rgba(255, 220, 80, 0.9)' },
-  { name: 'Dorada',  stroke: '#ffd76a', flame: 'rgba(255, 120, 0, 0.9)' },
+  { name: 'Clásica', stroke: '#ffffff', flame: 'rgba(255, 130, 0, 0.85)', scale: 1, scoreMult: 1 },
+  { name: 'Neón',    stroke: '#00ffff', flame: 'rgba(0, 255, 180, 0.9)', scale: 1, scoreMult: 1 },
+  { name: 'Roja',    stroke: '#ff5a5a', flame: 'rgba(255, 220, 80, 0.9)', scale: 1, scoreMult: 1 },
+  { name: 'Dorada',  stroke: '#ffd76a', flame: 'rgba(255, 120, 0, 0.9)', scale: 1, scoreMult: 1 },
+  { name: 'Morada',  stroke: '#c84bff', flame: 'rgba(255, 120, 255, 0.9)', scale: 2, scoreMult: 2 },
 ];
 
 const SKIN_STORAGE_KEY = 'asteroids_skin';
@@ -47,6 +48,14 @@ const currentSkin = () => SKINS[skinIndex];
 function cycleSkin() {
   skinIndex = (skinIndex + 1) % SKINS.length;
   try { localStorage.setItem(SKIN_STORAGE_KEY, String(skinIndex)); } catch (_) { /* ignore */ }
+}
+
+function scoreMultiplier() {
+  return currentSkin().scoreMult || 1;
+}
+
+function addScore(points) {
+  score += points * scoreMultiplier();
 }
 class Bullet {
   constructor(x, y, angle) {
@@ -146,7 +155,6 @@ class Ship {
     this.angle  = -Math.PI / 2;
     this.vx     = 0;
     this.vy     = 0;
-    this.radius = 12;
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -154,6 +162,14 @@ class Ship {
     this.shield        = 0;
     this.tripleShot    = 0;
     this.dead          = false;
+  }
+
+  get scale() {
+    return currentSkin().scale || 1;
+  }
+
+  get radius() {
+    return 12 * this.scale;
   }
 
   update(dt) {
@@ -192,13 +208,14 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
-    const NOSE = 21;
+    const NOSE = 21 * this.scale;
+    const step = 22 * this.scale;
     const make = (d) => new Bullet(
       wrap(this.x + Math.cos(this.angle) * d, W),
       wrap(this.y + Math.sin(this.angle) * d, H),
       this.angle
     );
-    if (this.tripleShot > 0) return [make(NOSE), make(NOSE + 22), make(NOSE + 44)];
+    if (this.tripleShot > 0) return [make(NOSE), make(NOSE + step), make(NOSE + step * 2)];
     return [make(NOSE)];
   }
 
@@ -208,6 +225,7 @@ class Ship {
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
     const skin = currentSkin();
+    const s = this.scale;
 
     if (this.shield > 0) {
       ctx.save();
@@ -215,12 +233,12 @@ class Ship {
       ctx.strokeStyle = 'rgba(80, 220, 255, 0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, this.radius + 10, 0, Math.PI * 2);
+      ctx.arc(0, 0, this.radius + 10 * s, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = 'rgba(80, 220, 255, 0.25)';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(0, 0, this.radius + 10, 0, Math.PI * 2);
+      ctx.arc(0, 0, this.radius + 10 * s, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -234,19 +252,19 @@ class Ship {
 
     // Silueta clásica: triángulo con muesca trasera
     ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
+    ctx.moveTo( 20 * s,  0);        // nariz
+    ctx.lineTo(-12 * s, -9 * s);    // ala izquierda
+    ctx.lineTo( -7 * s,  0);        // muesca trasera
+    ctx.lineTo(-12 * s,  9 * s);    // ala derecha
     ctx.closePath();
     ctx.stroke();
 
     // Llama del propulsor
     if (this.thrusting && Math.random() > 0.35) {
       ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
-      ctx.lineTo(-8,  4);
+      ctx.moveTo(-8 * s, -4 * s);
+      ctx.lineTo(-8 * s - rand(6, 14) * s, 0);
+      ctx.lineTo(-8 * s,  4 * s);
       ctx.strokeStyle = skin.flame;
       ctx.stroke();
     }
@@ -514,7 +532,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        addScore(POINTS[a.size]);
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
         trySpawnPowerUp(a.x, a.y);
@@ -542,7 +560,7 @@ function update(dt) {
       if (!b.dead && !s.dead && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
-        score += 150;
+        addScore(150);
         explode(s.x, s.y, 12);
       }
     }
@@ -559,7 +577,7 @@ function update(dt) {
         if (ship.shield > 0) {
           ship.shield--;
           a.dead = true;
-          score += POINTS[a.size];
+          addScore(POINTS[a.size]);
           explode(a.x, a.y, a.size * 5);
           shieldSplits.push(...a.split());
           trySpawnPowerUp(a.x, a.y);
@@ -580,7 +598,7 @@ function update(dt) {
           if (ship.shield > 0) {
             ship.shield--;
             s.dead = true;
-            score += 150;
+            addScore(150);
             explode(s.x, s.y, 12);
             shieldAbsorbed = true;
             break;
@@ -647,6 +665,12 @@ function drawHUD() {
     if (ship.shield > 0) {
       ctx.fillStyle = '#7f7';
       ctx.fillText('ESCUDO ACTIVO', 14, hudY);
+      hudY += 18;
+    }
+    const mult = scoreMultiplier();
+    if (mult > 1) {
+      ctx.fillStyle = '#d8a6ff';
+      ctx.fillText(`PUNTOS x${mult}`, 14, hudY);
     }
   }
 

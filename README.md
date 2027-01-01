@@ -52,3 +52,4 @@ Luego visita `http://localhost:3000`.
   - `3X` (magenta): disparo triple (3 balas alineadas en línea recta por disparo)
 - Estrella fugaz ocasional: cruza la pantalla, otorga puntos y destruye la nave al contacto
 - Sistema de skins para cambiar la apariencia de la nave (se recuerda la selección con `C`)
+  - Incluye la nave `Morada`: el doble de grande y otorga el doble de puntos al jugar con ella
